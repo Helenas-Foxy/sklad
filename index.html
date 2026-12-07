@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Коробка удачи со склада 2027</title>
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: radial-gradient(circle at top, #1e2d3d 0%, #0b1118 100%);
+            color: #ffffff;
+            margin: 0;
+            padding: 16px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+            position: relative;
+        }
+        #snowCanvas {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .app-card {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            max-width: 440px;
+            background: rgba(20, 32, 46, 0.92);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 22px;
+            padding: 22px;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
+        }
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 183, 3, 0.12);
+            border: 1px solid rgba(255, 183, 3, 0.35);
+            color: #ffb703;
+            padding: 7px 12px;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 16px;
+        }
+        h1 { font-size: 22px; margin: 0 0 8px 0; color: #ffffff; }
+        h2 { font-size: 18px; margin: 0 0 8px 0; color: #ffb703; }
+        p { font-size: 14px; color: #cbd5e1; line-height: 1.5; margin: 0 0 14px 0; }
+        input, select {
+            width: 100%;
+            padding: 14px;
+            margin-bottom: 12px;
+            border-radius: 12px;
+            border: 1px solid #3c5875;
+            background: #101c2b;
+            color: #ffffff;
+            font-size: 16px;
+            outline: none;
+        }
+        input:focus, select:focus { border-color: #ffb703; }
+        .btn {
+            width: 100%;
+            padding: 15px;
+            border-radius: 12px;
+            border: none;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.1s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn-red { background: #e63946; color: #ffffff; box-shadow: 0 5px 15px rgba(230, 57, 70, 0.35); }
+        .btn-gold { background: #ffb703; color: #0b131c; margin-top: 14px; }
+        .btn-tg { background: #24A1DE; color: #ffffff; margin-top: 10px; }
+        .btn-wa { background: #25D366; color: #ffffff; margin-top: 10px; }
+
+        /* Стеллаж с коробками */
+        .counter-badge {
+            display: inline-block;
+            background: #2a9d8f;
+            color: #ffffff;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 700;
+            margin-bottom: 14px;
+        }
+        .shelf-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 14px;
+            border-bottom: 6px solid #3c5875;
+            padding-bottom: 14px;
+        }
+        .box-card {
+            background: linear-gradient(145deg, #273c54 0%, #172536 100%);
+            border: 2px solid #3c5875;
+            border-radius: 14px;
+            padding: 12px 8px;
+            text-align: center;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.15s, border-color 0.2s;
+            user-select: none;
+        }
+        .box-card:active { transform: scale(0.95); }
+        .box-card.scanned {
+            border-color: #ffb703;
+            background: linear-gradient(145deg, #2c3e2e 0%, #162419 100%);
+            cursor: default;
+        }
+        .box-icon { font-size: 36px; margin-bottom: 6px; display: block; }
+        .box-sku {
+            display: inline-block;
+            background: #ffffff;
+            color: #0b131c;
+            font-family: monospace;
+            font-size: 11px;
+            font-weight: 800;
+            padding: 3px 6px;
+            border-radius: 4px;
+            letter-spacing: 0.3px;
+        }
+        .box-result {
+            font-size: 12px;
+            font-weight: 700;
+            color: #ffb703;
+            margin-top: 6px;
+            line-height: 1.25;
+        }
+        /* Лазер сканера */
+        .laser-line {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 3px;
+            background: #ff2a2a;
+            box-shadow: 0 0 10px #ff2a2a, 0 0 20px #ff2a2a;
+            animation: scanAnim 0.45s linear;
+        }
+        @keyframes scanAnim {
+            0% { top: 0%; }
+            50% { top: 100%; }
+            100% { top: 0%; }
+        }
+
+        /* Итоговая накладная */
+        .invoice-card {
+            background: linear-gradient(145deg, #1d324a 0%, #111e2e 100%);
+            border: 2px dashed #ffb703;
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 14px;
+        }
+        .stamp {
+            display: inline-block;
+            border: 2px solid #2a9d8f;
+            color: #2a9d8f;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 800;
+            transform: rotate(-2deg);
+            margin-bottom: 10px;
+        }
+        .loot-list {
+            list-style: none;
+            padding: 0;
+            margin: 10px 0;
+        }
+        .loot-list li {
+            background: rgba(255, 183, 3, 0.12);
+            border-left: 3px solid #ffb703;
+            padding: 8px 10px;
+            border-radius: 6px;
+            font-size: 13px;
+            margin-bottom: 6px;
+            color: #ffffff;
+        }
+        .step-view { display: none; }
+        .step-view.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+<canvas id="snowCanvas"></canvas>
+
+<div class="app-card">
+    <div class="top-bar">
+        <span>🏭 СКЛАД УДАЧИ №2027</span>
+        <span>ТСД-СКАНЕР ГОТОВ</span>
+    </div>
+
+    <!-- ЭКРАН 1: ВХОД НА СКЛАД -->
+    <div class="step-view active" id="screenIntro">
+        <h1>🎄 Коробка удачи со склада</h1>
+        <p>На праздничный склад поступила партия дефицитных запчастей для счастливого 2027 года. Бери ТСД-сканер, выбери <b>3 коробки</b> на стеллаже и распакуй свой комплект!</p>
+        <input type="text" id="workerName" placeholder="Введи свое имя (например: Сергей)">
+        <select id="workerDept">
+            <option value="warehouse">📦 Склад / Приемка / Комплектация</option>
+            <option value="driver">🚚 Водитель / Доставка</option>
+            <option value="logistics">🗺️ Логистика / Диспетчерская</option>
+            <option value="sales">⚙️ Отдел продаж / Закупки</option>
+        </select>
+        <button type="button" class="btn btn-red" id="btnEnterWarehouse">🔫 Взять ТСД и пройти к стеллажу</button>
+    </div>
+
+    <!-- ЭКРАН 2: СТЕЛЛАЖ С КОРОБКАМИ -->
+    <div class="step-view" id="screenShelf">
+        <h2>📍 Стеллаж А-2027 (Зона VIP-грузов)</h2>
+        <p>Нажимай на коробки со стикерами, чтобы отсканировать артикул и открыть содержимое.</p>
+        <div class="counter-badge">Отсканировано: <span id="scanCount">0</span> из 3</div>
+
+        <div class="shelf-grid" id="shelfGrid">
+            <div class="box-card" data-sku="ART-2027-TANK">
+                <span class="box-icon">🎁</span>
+                <span class="box-sku">ART-2027-TANK</span>
+                <div class="box-result">Нажми для скана</div>
+            </div>
+            <div class="box-card" data-sku="24/7-NO-STRESS">
+                <span class="box-icon">📦</span>
+                <span class="box-sku">24/7-NO-STRESS</span>
+                <div class="box-result">Нажми для скана</div>
+            </div>
+            <div class="box-card" data-sku="GPS-NO-TRAFFIC">
+                <span class="box-icon">🎁</span>
+                <span class="box-sku">GPS-NO-TRAFFIC</span>
+                <div class="box-result">Нажми для скана</div>
+            </div>
+            <div class="box-card" data-sku="BONUS-X3-2027">
+                <span class="box-icon">📦</span>
+                <span class="box-sku">BONUS-X3-2027</span>
+                <div class="box-result">Нажми для скана</div>
+            </div>
+            <div class="box-card" data-sku="ZERO-PERESORT">
+                <span class="box-icon">🎁</span>
+                <span class="box-sku">ZERO-PERESORT</span>
+                <div class="box-result">Нажми для скана</div>
+            </div>
+            <div class="box-card" data-sku="TURBO-ENERGY">
+                <span class="box-icon">📦</span>
+                <span class="box-sku">TURBO-ENERGY</span>
+                <div class="box-result">Нажми для скана</div>
+            </div>
+        </div>
+
+        <button type="button" class="btn btn-gold" id="btnFinishShelf" style="display: none;">📋 Оформить накладную на получение ➔</button>
+    </div>
+
+    <!-- ЭКРАН 3: ФИНАЛЬНАЯ НАКЛАДНАЯ И ПОЗДРАВЛЕНИЕ -->
+    <div class="step-view" id="screenFinal">
+        <div class="invoice-card">
+            <div class="stamp">ОТГРУЖЕНО БЕЗ ПЕРЕСОРТА • 2027</div>
+            <h2 id="finalGreeting" style="margin-top: 2px;"></h2>
+            <p style="font-size: 13px; color: #94a3b8; margin-bottom: 8px;">Ваш персональный спецкомплект со склада:</p>
+            <ul class="loot-list" id="lootList"></ul>
+            <p id="finalWishText" style="color: #ffffff; margin-top: 12px; margin-bottom: 0;"></p>
+        </div>
+
+        <button type="button" class="btn btn-tg" id="btnShareTg">✈️ Отправить коллегам в Telegram</button>
+        <button type="button" class="btn btn-wa" id="btnShareWa">💬 Поделиться в WhatsApp</button>
+    </div>
+</div>
+<script>
+function startWarehouseQuest() {
+    playTsdBeep();
+    var nameInput = document.getElementById('workerName').value.trim();
+    if (nameInput) userName = nameInput;
+    userDept = document.getElementById('workerDept').value;
+
+    document.getElementById('screenIntro').classList.remove('active');
+    document.getElementById('screenShelf').classList.add('active');
+}
+
+var audioCtx = null;
+var userName = "Коллега";
+var userDept = "warehouse";
+var scannedCount = 0;
+var collectedParts = [];
+
+function playTsdBeep() {
+    try {
+        if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+        }
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(2450, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.13);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.13);
+    } catch (e) {}
+}
+
+function playSuccessChord() {
+    try {
+        if (!audioCtx) return;
+        var freqs = [523.25, 659.25, 783.99, 1046.50];
+        for (var i = 0; i < freqs.length; i++) {
+            (function(f, delay) {
+                setTimeout(function() {
+                    var osc = audioCtx.createOscillator();
+                    var gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.3);
+                }, delay);
+            })(freqs[i], i * 100);
+        }
+    } catch (e) {}
+}
+
+var partsCatalog = {
+    "ART-2027-TANK": "⛽ Неиссякаемый бак терпения (объем 1000 л)",
+    "24/7-NO-STRESS": "🔩 Усиленные амортизаторы от любого стресса",
+    "GPS-NO-TRAFFIC": "🧭 Навигатор без пробок и закрытых переездов",
+    "BONUS-X3-2027": "💰 Турбо-ускоритель зарплаты и квартальных премий",
+    "ZERO-PERESORT": "🔍 Лазерный прицел на нужный артикул с 1-го раза",
+    "TURBO-ENERGY": "🔋 Вечный аккумулятор бодрости и здоровья"
+};
+
+var deptWishes = {
+    warehouse: "Пусть в 2027 году ревизии сходятся с первого пика, на стеллажах всегда царит порядок, спина не устает, а каждая смена проходит легко и прибыльно!",
+    driver: "Пусть в 2027 году мотор работает как часы, солярка не мерзнет, светофоры горят зеленым, а дома всегда ждут с теплом и радостью!",
+    logistics: "Пусть в 2027 году все маршруты стыкуются минута в минуту, машины не ломаются в рейсе, а клиенты всегда остаются довольны!",
+    sales: "Пусть в 2027 году ходовые позиции всегда будут в наличии, заказы растут в геометрической прогрессии, а планы закрываются досрочно!"
+};
+
+document.addEventListener('DOMContentLoaded', function() {
+    var btnStart = document.getElementById('btnEnterWarehouse');
+    if (btnStart) {
+        btnStart.addEventListener('click', startWarehouseQuest);
+    }
+
+    var boxes = document.querySelectorAll('.box-card');
+    for (var i = 0; i < boxes.length; i++) {
+        boxes[i].addEventListener('click', function() {
+            if (this.classList.contains('scanned') || scannedCount >= 3) return;
+
+            playTsdBeep();
+            this.classList.add('scanned');
+            scannedCount++;
+            document.getElementById('scanCount').innerText = scannedCount;
+
+            var laser = document.createElement('div');
+            laser.className = 'laser-line';
+            this.appendChild(laser);
+            setTimeout(function() { laser.remove(); }, 460);
+
+            var sku = this.getAttribute('data-sku');
+            var partName = partsCatalog[sku];
+            collectedParts.push(partName);
+
+            this.querySelector('.box-icon').innerText = "✨";
+            this.querySelector('.box-result').innerText = partName;
+
+            if (scannedCount === 3) {
+                document.getElementById('btnFinishShelf').style.display = 'flex';
+            }
+        });
+    }
+
+    document.getElementById('btnFinishShelf').addEventListener('click', function() {
+        playSuccessChord();
+        document.getElementById('finalGreeting').innerText = "🎄 " + userName + ", с Новым 2027 годом!";
+        document.getElementById('finalWishText').innerText = deptWishes[userDept];
+
+        var listEl = document.getElementById('lootList');
+        listEl.innerHTML = "";
+        for (var j = 0; j < collectedParts.length; j++) {
+            var li = document.createElement('li');
+            li.innerText = collectedParts[j];
+            listEl.appendChild(li);
+        }
+
+        document.getElementById('screenShelf').classList.remove('active');
+        document.getElementById('screenFinal').classList.add('active');
+    });
+
+    document.getElementById('btnShareTg').addEventListener('click', function() {
+        var url = encodeURIComponent(window.location.href);
+        var text = encodeURIComponent("📦 Я отсканировал 3 коробки удачи на новогоднем складе 2027! Забери и ты свой комплект запчастей для жизни:");
+        window.open("https://t.me" + url + "&text=" + text, "_blank");
+    });
+
+    document.getElementById('btnShareWa').addEventListener('click', function() {
+        var text = encodeURIComponent("📦 Я отсканировал 3 коробки удачи на новогоднем складе 2027! Забери и ты свой комплект запчастей для жизни:\n" + window.location.href);
+        window.open("https://whatsapp.com" + text, "_blank");
+    });
+
+    var canvas = document.getElementById('snowCanvas');
+    var ctx = canvas.getContext('2d');
+    var w = canvas.width = window.innerWidth;
+    var h = canvas.height = window.innerHeight;
+
+    window.addEventListener('resize', function() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+    });
+
+    var flakes = [];
+    for (var k = 0; k < 50; k++) {
+        flakes.push({
+            x: Math.random() * w,
+            y: Math.random() * h,
+            r: Math.random() * 2.5 + 1,
+            s: Math.random() * 1 + 0.5
+        });
+    }
+
+    function drawSnow() {
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
+        ctx.beginPath();
+        for (var i = 0; i < flakes.length; i++) {
+            var f = flakes[i];
+            ctx.moveTo(f.x, f.y);
+            ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+        for (var j = 0; j < flakes.length; j++) {
+            var fl = flakes[j];
+            fl.y += fl.s;
+            if (fl.y > h) {
+                fl.y = -5;
+                fl.x = Math.random() * w;
+            }
+        }
+        requestAnimationFrame(drawSnow);
+    }
+    drawSnow();
+});
+</script>
+</body>
+</html>
